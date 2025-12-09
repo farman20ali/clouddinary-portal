@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Cloudinary Dashboard</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>☁️ Cloudinary Dashboard</h1>
+      <p class="subtitle">Manage your cloud images with ease</p>
+    </header>
+
+    <!-- Upload Section -->
+    <div class="upload-section">
+      <button class="btn btn-primary" onclick="openUploadModal()">📤 Upload Image</button>
+    </div>
+
+    <!-- Folder & Sort Controls -->
+    <div class="search-section">
+      <form action="/" method="GET" class="search-form">
+        <!-- Search Input -->
+        <input 
+          type="text" 
+          name="search" 
+          placeholder="🔍 Search by filename..." 
+          value="<%= search %>"
+          class="search-input"
+        >
+        
+        <!-- Folder Select -->
+        <select name="folder" class="folder-select">
+          <option value="all" <%= folder === 'all' ? 'selected' : '' %>>📁 All Images</option>
+          <% if (folders && folders.length > 0) { %>
+            <% folders.forEach(f => { %>
+              <option value="<%= f.name %>" <%= folder === f.name ? 'selected' : '' %>>
+                📂 <%= f.name %> (<%= f.path %>)
+              </option>
+            <% }); %>
+          <% } %>
+        </select>
+        
+        <!-- Sort Select -->
+        <select name="sort_by" class="sort-select">
+          <option value="newest" <%= sort_by === 'newest' ? 'selected' : '' %>>⬇️ Newest First</option>
+          <option value="oldest" <%= sort_by === 'oldest' ? 'selected' : '' %>>⬆️ Oldest First</option>
+        </select>
+        
+        <!-- Buttons -->
+        <button type="submit" class="btn btn-search">Go</button>
+        <% if (search || folder !== 'all') { %>
+          <a href="/" class="btn btn-secondary">Clear All</a>
+        <% } %>
+      </form>
+    </div>
+
+    <% if (typeof error !== 'undefined' && error) { %>
+      <div class="error-message">
+        ⚠️ Error: <%= error %>
+      </div>
+    <% } %>
+
+    <!-- Stats Bar -->
+    <div class="stats-bar">
+      <div class="stat-item">
+        <span class="stat-label">Total Images:</span>
+        <span class="stat-value"><%= totalImages %></span>
+      </div>
+      <div class="stat-item">
+        <span class="stat-label">Page:</span>
+        <span class="stat-value"><%= currentPage %> of <%= totalPages || 1 %></span>
+      </div>
+      <div class="stat-item">
+        <span class="stat-label">Showing:</span>
+        <span class="stat-value">
+          <%= ((currentPage - 1) * perPage + 1) %> - <%= Math.min(currentPage * perPage, totalImages) %>
+        </span>
+      </div>
+    </div>
+
+    <!-- Image Gallery -->
+    <div class="gallery">
+      <% if (images.length === 0) { %>
+        <div class="no-images">
+          <p>📭 No images found</p>
+          <% if (search) { %>
+            <p class="hint">Try adjusting your search terms</p>
+          <% } else { %>
+            <p class="hint">Upload your first image to get started!</p>
+          <% } %>
+        </div>
+      <% } else { %>
+        <% images.forEach(image => { %>
+          <div class="image-card" data-public-id="<%= image.public_id %>">
+            <div class="image-wrapper">
+              <img 
+                src="<%= image.secure_url %>" 
+                alt="<%= image.public_id %>"
+                loading="lazy"
+              >
+            </div>
+            <div class="image-info">
+              <p class="image-name" title="<%= image.public_id %>">
+                <%= image.public_id.split('/').pop() %>
+              </p>
+              <div class="image-meta">
+                <span class="meta-item">📏 <%= image.width %> × <%= image.height %></span>
+                <span class="meta-item">💾 <%= (image.bytes / 1024).toFixed(1) %> KB</span>
+              </div>
+              <div class="image-actions">
+                <button 
+                  class="btn btn-small btn-view" 
+                  onclick="viewImage('<%= image.public_id %>', '<%= image.secure_url %>')"
+                >
+                  👁️ View
+                </button>
+                <button 
+                  class="btn btn-small btn-danger" 
+                  onclick="deleteImage('<%= image.public_id %>')"
+                >
+                  🗑️ Delete
+                </button>
+              </div>
+            </div>
+          </div>
+        <% }); %>
+      <% } %>
+    </div>
+
+    <!-- Pagination -->
+    <% if (totalPages > 1) { %>
+      <div class="pagination">
+        <div class="pagination-controls">
+          <% if (currentPage > 1) { %>
+            <a href="?folder=<%= folder %>&sort_by=<%= sort_by %>&search=<%= search %>&page=<%= currentPage - 1 %>" class="btn btn-secondary">
+              ← Previous
+            </a>
+          <% } %>
+          
+          <div class="page-numbers">
+            <% 
+              // Show page numbers with ellipsis
+              const showPages = [];
+              const maxVisible = 7;
+              
+              if (totalPages <= maxVisible) {
+                for (let i = 1; i <= totalPages; i++) {
+                  showPages.push(i);
+                }
+              } else {
+                // Always show first page
+                showPages.push(1);
+                
+                if (currentPage <= 3) {
+                  // Near start
+                  for (let i = 2; i <= 5; i++) showPages.push(i);
+                  showPages.push('...');
+                  showPages.push(totalPages);
+                } else if (currentPage >= totalPages - 2) {
+                  // Near end
+                  showPages.push('...');
+                  for (let i = totalPages - 4; i <= totalPages; i++) showPages.push(i);
+                } else {
+                  // Middle
+                  showPages.push('...');
+                  for (let i = currentPage - 1; i <= currentPage + 1; i++) showPages.push(i);
+                  showPages.push('...');
+                  showPages.push(totalPages);
+                }
+              }
+            %>
+            
+            <% showPages.forEach(page => { %>
+              <% if (page === '...') { %>
+                <span class="page-ellipsis">...</span>
+              <% } else if (page === currentPage) { %>
+                <span class="page-number active"><%= page %></span>
+              <% } else { %>
+                <a href="?folder=<%= folder %>&sort_by=<%= sort_by %>&search=<%= search %>&page=<%= page %>" class="page-number">
+                  <%= page %>
+                </a>
+              <% } %>
+            <% }); %>
+          </div>
+          
+          <% if (currentPage < totalPages) { %>
+            <a href="?folder=<%= folder %>&sort_by=<%= sort_by %>&search=<%= search %>&page=<%= currentPage + 1 %>" class="btn btn-secondary">
+              Next →
+            </a>
+          <% } %>
+        </div>
+      </div>
+    <% } %>
+  </div>
+
+  <!-- Upload Modal -->
+  <div id="uploadModal" class="modal">
+    <div class="modal-content">
+      <span class="close" onclick="closeUploadModal()">&times;</span>
+      <h2>Upload Image</h2>
+      <form id="uploadForm" enctype="multipart/form-data">
+        <div class="form-group">
+          <label for="imageFile">Select Image:</label>
+          <input type="file" id="imageFile" name="image" accept="image/*" required>
+        </div>
+        <div class="form-group">
+          <label for="folder">Folder (optional):</label>
+          <input type="text" id="folder" name="folder" placeholder="e.g., products, avatars">
+        </div>
+        <div class="form-group">
+          <label for="tags">Tags (optional, comma-separated):</label>
+          <input type="text" id="tags" name="tags" placeholder="e.g., nature, landscape, summer">
+        </div>
+        <div class="form-actions">
+          <button type="submit" class="btn btn-primary">Upload</button>
+          <button type="button" class="btn btn-secondary" onclick="closeUploadModal()">Cancel</button>
+        </div>
+      </form>
+      <div id="uploadProgress" class="upload-progress" style="display: none;">
+        <div class="progress-bar">
+          <div class="progress-fill"></div>
+        </div>
+        <p class="progress-text">Uploading...</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- View Image Modal -->
+  <div id="viewModal" class="modal">
+    <div class="modal-content modal-large">
+      <span class="close" onclick="closeViewModal()">&times;</span>
+      <div id="imageDetails"></div>
+    </div>
+  </div>
+
+  <script src="/script.js"></script>
+</body>
+</html>
